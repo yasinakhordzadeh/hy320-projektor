@@ -31,7 +31,9 @@ data class KeystoneState(
     val blY: Int = 0,
     val brX: Int = 0,
     val brY: Int = 0,
-    val zoom: Int = 100
+    val zoom: Int = 100,
+    val zoomH: Int = zoom,
+    val zoomV: Int = zoom
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("tlX", tlX)
@@ -43,20 +45,27 @@ data class KeystoneState(
         put("brX", brX)
         put("brY", brY)
         put("zoom", zoom)
+        put("zoomH", zoomH)
+        put("zoomV", zoomV)
     }
 
     companion object {
-        fun fromJson(json: JSONObject): KeystoneState = KeystoneState(
-            tlX = json.optInt("tlX", 0),
-            tlY = json.optInt("tlY", 0),
-            trX = json.optInt("trX", 0),
-            trY = json.optInt("trY", 0),
-            blX = json.optInt("blX", 0),
-            blY = json.optInt("blY", 0),
-            brX = json.optInt("brX", 0),
-            brY = json.optInt("brY", 0),
-            zoom = json.optInt("zoom", 100)
-        )
+        fun fromJson(json: JSONObject): KeystoneState {
+            val z = json.optInt("zoom", 100)
+            return KeystoneState(
+                tlX = json.optInt("tlX", 0),
+                tlY = json.optInt("tlY", 0),
+                trX = json.optInt("trX", 0),
+                trY = json.optInt("trY", 0),
+                blX = json.optInt("blX", 0),
+                blY = json.optInt("blY", 0),
+                brX = json.optInt("brX", 0),
+                brY = json.optInt("brY", 0),
+                zoom = z,
+                zoomH = json.optInt("zoomH", z),
+                zoomV = json.optInt("zoomV", z)
+            )
+        }
     }
 }
 
@@ -111,6 +120,43 @@ sealed class RemoteCommand {
         }.toString()
     }
 
+    data class SetKeystoneFlip(val hFlip: Boolean, val vFlip: Boolean) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "set_keystone_flip")
+            put("hFlip", hFlip)
+            put("vFlip", vFlip)
+        }.toString()
+    }
+
+    data class SetKeystoneRotate(val mode: Int) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "set_keystone_rotate")
+            put("mode", mode)
+        }.toString()
+    }
+
+    data class SetKeystoneEnable(val enabled: Boolean) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "set_keystone_enable")
+            put("enabled", enabled)
+        }.toString()
+    }
+
+    data class SetPictureEnhance(val item: Int, val value: Int) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "set_picture_enhance")
+            put("item", item)
+            put("value", value)
+        }.toString()
+    }
+
+    data class OpenSettingsPage(val page: String) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "open_settings_page")
+            put("page", page)
+        }.toString()
+    }
+
     data class SendKey(val keyCode: Int) : RemoteCommand() {
         override fun toJsonString(): String = JSONObject().apply {
             put("type", "send_key")
@@ -162,6 +208,17 @@ sealed class RemoteCommand {
                 "open_keystone_settings" -> OpenKeystoneSettings
                 "probe_system" -> ProbeSystem
                 "read_keystone" -> ReadKeystone
+                "set_keystone_flip" -> SetKeystoneFlip(
+                    hFlip = json.optBoolean("hFlip", false),
+                    vFlip = json.optBoolean("vFlip", false)
+                )
+                "set_keystone_rotate" -> SetKeystoneRotate(json.optInt("mode", 0))
+                "set_keystone_enable" -> SetKeystoneEnable(json.optBoolean("enabled", true))
+                "set_picture_enhance" -> SetPictureEnhance(
+                    item = json.optInt("item", 0),
+                    value = json.optInt("value", 50)
+                )
+                "open_settings_page" -> OpenSettingsPage(json.optString("page", "display"))
                 "send_key" -> SendKey(json.optInt("keyCode", 0))
                 "send_text" -> SendText(json.optString("text", ""))
                 "mouse_move" -> MouseMove(

@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -249,8 +249,8 @@ fun ControllerApp() {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Straighten, contentDescription = null) },
-                    label = { Text("تراز سنج") }
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("تنظیمات پروژکتور") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
@@ -296,11 +296,6 @@ fun ControllerApp() {
                             sendCommand(RemoteCommand.SetGrid(true, style, activeCorner, keystoneState))
                         }
                     },
-                    onOpenNativeSettings = {
-                        if (connected) {
-                            sendCommand(RemoteCommand.OpenKeystoneSettings, updateStatus = true)
-                        }
-                    },
                     onSaveProfile = { name ->
                         profiles = storage.save(KeystoneProfile(name, keystoneState))
                     },
@@ -318,7 +313,27 @@ fun ControllerApp() {
                     }
                 )
 
-                1 -> SpiritLevelScreen()
+                1 -> ProjectorSettingsScreen(
+                    onFlipChange = { h, v ->
+                        if (connected) sendCommand(RemoteCommand.SetKeystoneFlip(h, v), updateStatus = true)
+                    },
+                    onRotateChange = { mode ->
+                        if (connected) sendCommand(RemoteCommand.SetKeystoneRotate(mode), updateStatus = true)
+                    },
+                    onKeystoneEnableChange = { enabled ->
+                        if (connected) sendCommand(RemoteCommand.SetKeystoneEnable(enabled), updateStatus = true)
+                    },
+                    onPictureEnhanceChange = { item, value ->
+                        val now = System.currentTimeMillis()
+                        if (connected && now - lastSendTime >= 45L) {
+                            lastSendTime = now
+                            sendCommand(RemoteCommand.SetPictureEnhance(item, value))
+                        }
+                    },
+                    onOpenSettingsPage = { page ->
+                        if (connected) sendCommand(RemoteCommand.OpenSettingsPage(page), updateStatus = true)
+                    }
+                )
 
                 2 -> RemoteScreen(
                     onSendKey = { code -> if (connected) sendCommand(RemoteCommand.SendKey(code)) },

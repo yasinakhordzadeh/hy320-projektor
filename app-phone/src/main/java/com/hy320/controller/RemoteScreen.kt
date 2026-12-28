@@ -11,15 +11,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.VolumeDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -109,13 +109,13 @@ fun RemoteScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilledTonalButton(onClick = { onSendKey(KeyEvent.KEYCODE_DPAD_LEFT) }) {
-                    Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "چپ")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "چپ")
                 }
                 Button(onClick = { onSendKey(KeyEvent.KEYCODE_DPAD_CENTER) }) {
                     Text("OK")
                 }
                 FilledTonalButton(onClick = { onSendKey(KeyEvent.KEYCODE_DPAD_RIGHT) }) {
-                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = "راست")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "راست")
                 }
             }
             FilledTonalButton(onClick = { onSendKey(KeyEvent.KEYCODE_DPAD_DOWN) }) {
@@ -135,7 +135,7 @@ fun RemoteScreen(
                 Icon(Icons.Default.Home, contentDescription = "خانه")
             }
             IconButton(onClick = { onSendKey(KeyEvent.KEYCODE_VOLUME_DOWN) }) {
-                Icon(Icons.Default.VolumeDown, contentDescription = "کم کردن صدا")
+                Icon(Icons.AutoMirrored.Filled.VolumeDown, contentDescription = "کم کردن صدا")
             }
             IconButton(onClick = { onSendKey(KeyEvent.KEYCODE_VOLUME_UP) }) {
                 Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "زیاد کردن صدا")

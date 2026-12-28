@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,25 +48,27 @@ fun KeystoneScreen(
     onStateChange: (KeystoneState, Corner) -> Unit,
     onToggleGrid: (Boolean) -> Unit,
     onGridStyleChange: (GridStyle) -> Unit,
-    onOpenNativeSettings: () -> Unit,
     onSaveProfile: (String) -> Unit,
     onApplyProfile: (KeystoneProfile) -> Unit,
     onDeleteProfile: (String) -> Unit
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
+    var fineMode by remember { mutableStateOf(true) }
+    var lockZoom by remember { mutableStateOf(true) }
+    var stepSize by remember { mutableIntStateOf(2) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Quick action row: Grid toggle + Native settings shortcut
+        // Grid toggle + Reset
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
                 onClick = { onToggleGrid(!gridVisible) },
@@ -82,19 +83,19 @@ fun KeystoneScreen(
             }
 
             OutlinedButton(
-                onClick = onOpenNativeSettings,
-                modifier = Modifier.weight(1f)
+                onClick = { onStateChange(KeystoneState(), activeCorner) },
+                modifier = Modifier.weight(0.75f)
             ) {
-                Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("تنظیمات پروژکتور")
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("ریست کامل")
             }
         }
 
         if (gridVisible) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 GridStyleChip("۱۶:۹ استاندارد", gridStyle == GridStyle.STANDARD_16_9) {
                     onGridStyleChange(GridStyle.STANDARD_16_9)
@@ -108,20 +109,36 @@ fun KeystoneScreen(
             }
         }
 
-        // Interactive 4-Corner Drag Canvas
-        Text(
-            text = "۴ گوشه تصویر را لمس کنید و بکشید:",
-            color = Color(0xFF9CA3AF),
-            fontSize = 13.sp
-        )
-
-        KeystoneTouchCanvas(
+        // Live visual preview of the 4 corners (tap or drag directly)
+        KeystonePreviewCanvas(
             state = state,
             activeCorner = activeCorner,
             onUpdate = onStateChange
         )
 
-        // Fine-tune controls + Corner selector
+        // 4 Big Corner Selector Pills
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Corner.entries.forEach { corner ->
+                val selected = corner == activeCorner
+                FilterChip(
+                    selected = selected,
+                    onClick = { onStateChange(state, corner) },
+                    label = {
+                        Text(
+                            text = cornerShortLabel(corner),
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Precision Trackpad + Nudge Buttons for the Active Corner
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
             shape = RoundedCornerShape(14.dp)
@@ -136,60 +153,185 @@ fun KeystoneScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "تنظیم دقیق (${cornerTitle(activeCorner)})",
+                        text = "پد کنترل ${cornerTitle(activeCorner)} (${cornerCoordsText(state, activeCorner)})",
                         color = Color(0xFFFFB300),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 13.sp
                     )
-                    TextButton(
-                        onClick = { onStateChange(KeystoneState(), activeCorner) }
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("دقیق", color = Color(0xFF9CA3AF), fontSize = 12.sp)
                         Spacer(Modifier.width(4.dp))
-                        Text("ریست کامل")
+                        Switch(
+                            checked = fineMode,
+                            onCheckedChange = { fineMode = it }
+                        )
                     }
                 }
 
-                // Fine-tune Nudge D-Pad
+                // Trackpad area: drag anywhere to move ONLY the selected corner smoothly
+                val currentState by rememberUpdatedState(state)
+                val currentCorner by rememberUpdatedState(activeCorner)
+                val currentFine by rememberUpdatedState(fineMode)
+                var accX by remember { mutableFloatStateOf(0f) }
+                var accY by remember { mutableFloatStateOf(0f) }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(Color(0xFF0A0E14), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFF30363D), RoundedCornerShape(12.dp))
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    accX = 0f
+                                    accY = 0f
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val sensitivity = if (currentFine) 0.25f else 0.7f
+                                    accX += dragAmount.x * sensitivity
+                                    accY += dragAmount.y * sensitivity
+                                    val dx = accX.toInt()
+                                    val dy = accY.toInt()
+                                    if (dx != 0 || dy != 0) {
+                                        accX -= dx
+                                        accY -= dy
+                                        onStateChange(
+                                            nudgeScreenDirection(currentState, currentCorner, dx, dy),
+                                            currentCorner
+                                        )
+                                    }
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "اینجا انگشت را بکشید تا ${cornerShortLabel(activeCorner)} جابجا شود",
+                        color = Color(0xFF6B7280),
+                        fontSize = 12.sp
+                    )
+                }
+
+                // Step selector (1px / 5px / 15px) + D-pad
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { onStateChange(nudgeCorner(state, activeCorner, -1, 0), activeCorner) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "چپ")
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        IconButton(onClick = { onStateChange(nudgeCorner(state, activeCorner, 0, -1), activeCorner) }) {
-                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا")
-                        }
-                        Text(
-                            text = cornerCoordsText(state, activeCorner),
-                            color = Color.White,
-                            fontSize = 12.sp
-                        )
-                        IconButton(onClick = { onStateChange(nudgeCorner(state, activeCorner, 0, 1), activeCorner) }) {
-                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(1, 5, 15).forEach { s ->
+                            FilterChip(
+                                selected = stepSize == s,
+                                onClick = { stepSize = s },
+                                label = { Text("${s}px", fontSize = 11.sp) }
+                            )
                         }
                     }
-                    IconButton(onClick = { onStateChange(nudgeCorner(state, activeCorner, 1, 0), activeCorner) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "راست")
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { onStateChange(nudgeScreenDirection(state, activeCorner, -stepSize, 0), activeCorner) }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "چپ")
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(onClick = { onStateChange(nudgeScreenDirection(state, activeCorner, 0, -stepSize), activeCorner) }) {
+                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "بالا")
+                            }
+                            IconButton(onClick = { onStateChange(nudgeScreenDirection(state, activeCorner, 0, stepSize), activeCorner) }) {
+                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "پایین")
+                            }
+                        }
+                        IconButton(onClick = { onStateChange(nudgeScreenDirection(state, activeCorner, stepSize, 0), activeCorner) }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "راست")
+                        }
                     }
                 }
+            }
+        }
 
-                // Zoom Slider
+        // Auto-Align Edge Helpers
+        Text("هم‌ترازی سریع لبه‌ها:", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val avg = (state.tlY + state.trY) / 2
+                    onStateChange(state.copy(tlY = avg, trY = avg), activeCorner)
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) { Text("تراز بالا", fontSize = 11.sp) }
+
+            OutlinedButton(
+                onClick = {
+                    val avg = (state.blY + state.brY) / 2
+                    onStateChange(state.copy(blY = avg, brY = avg), activeCorner)
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) { Text("تراز پایین", fontSize = 11.sp) }
+
+            OutlinedButton(
+                onClick = {
+                    val avg = (state.tlX + state.blX) / 2
+                    onStateChange(state.copy(tlX = avg, blX = avg), activeCorner)
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) { Text("تراز چپ", fontSize = 11.sp) }
+
+            OutlinedButton(
+                onClick = {
+                    val avg = (state.trX + state.brX) / 2
+                    onStateChange(state.copy(trX = avg, brX = avg), activeCorner)
+                },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+            ) { Text("تراز راست", fontSize = 11.sp) }
+        }
+
+        // Zoom H & V Sliders
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("زوم: ${state.zoom}%", color = Color.White, fontSize = 13.sp, modifier = Modifier.width(74.dp))
+                    Text("زوم تصویر (${state.zoomH}% × ${state.zoomV}%)", color = Color.White, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("قفل افقی/عمودی", color = Color(0xFF9CA3AF), fontSize = 11.sp)
+                        Spacer(Modifier.width(4.dp))
+                        Switch(checked = lockZoom, onCheckedChange = { lockZoom = it })
+                    }
+                }
+                Slider(
+                    value = state.zoomH.toFloat(),
+                    onValueChange = { v ->
+                        val z = v.roundToInt().coerceIn(50, 100)
+                        onStateChange(
+                            if (lockZoom) state.copy(zoom = z, zoomH = z, zoomV = z)
+                            else state.copy(zoom = z, zoomH = z),
+                            activeCorner
+                        )
+                    },
+                    valueRange = 50f..100f
+                )
+                if (!lockZoom) {
+                    Text("زوم عمودی: ${state.zoomV}%", color = Color(0xFF9CA3AF), fontSize = 12.sp)
                     Slider(
-                        value = state.zoom.toFloat(),
-                        onValueChange = { newZoom ->
-                            onStateChange(state.copy(zoom = newZoom.roundToInt().coerceIn(50, 100)), activeCorner)
+                        value = state.zoomV.toFloat(),
+                        onValueChange = { v ->
+                            val z = v.roundToInt().coerceIn(50, 100)
+                            onStateChange(state.copy(zoomV = z), activeCorner)
                         },
-                        valueRange = 50f..100f,
-                        modifier = Modifier.weight(1f)
+                        valueRange = 50f..100f
                     )
                 }
             }
@@ -292,7 +434,7 @@ private fun RowScope.GridStyleChip(label: String, selected: Boolean, onClick: ()
 }
 
 @Composable
-private fun KeystoneTouchCanvas(
+private fun KeystonePreviewCanvas(
     state: KeystoneState,
     activeCorner: Corner,
     onUpdate: (KeystoneState, Corner) -> Unit
@@ -333,27 +475,28 @@ private fun KeystoneTouchCanvas(
                             change.consume()
                             val w = size.width.toFloat().coerceAtLeast(1f)
                             val h = size.height.toFloat().coerceAtLeast(1f)
-                            val pad = 48f
-                            val scaleX = ((w - pad * 2) * 0.35f) / 300f
-                            val scaleY = ((h - pad * 2) * 0.35f) / 300f
+                            val pad = 28f
+                            val maxInsetPx = 300f
+                            val scaleX = ((w - pad * 2) * 0.35f) / maxInsetPx
+                            val scaleY = ((h - pad * 2) * 0.35f) / maxInsetPx
                             val pos = change.position
 
                             val updated = when (draggingCorner) {
                                 Corner.TOP_LEFT -> currentState.copy(
-                                    tlX = ((pos.x - pad) / scaleX).roundToInt().coerceIn(-300, 300),
-                                    tlY = ((pos.y - pad) / scaleY).roundToInt().coerceIn(-300, 300)
+                                    tlX = ((pos.x - pad) / scaleX).roundToInt().coerceIn(0, 300),
+                                    tlY = ((pos.y - pad) / scaleY).roundToInt().coerceIn(0, 300)
                                 )
                                 Corner.TOP_RIGHT -> currentState.copy(
-                                    trX = ((pos.x - (w - pad)) / scaleX).roundToInt().coerceIn(-300, 300),
-                                    trY = ((pos.y - pad) / scaleY).roundToInt().coerceIn(-300, 300)
+                                    trX = (((w - pad) - pos.x) / scaleX).roundToInt().coerceIn(0, 300),
+                                    trY = ((pos.y - pad) / scaleY).roundToInt().coerceIn(0, 300)
                                 )
                                 Corner.BOTTOM_LEFT -> currentState.copy(
-                                    blX = ((pos.x - pad) / scaleX).roundToInt().coerceIn(-300, 300),
-                                    blY = ((pos.y - (h - pad)) / scaleY).roundToInt().coerceIn(-300, 300)
+                                    blX = ((pos.x - pad) / scaleX).roundToInt().coerceIn(0, 300),
+                                    blY = (((h - pad) - pos.y) / scaleY).roundToInt().coerceIn(0, 300)
                                 )
                                 Corner.BOTTOM_RIGHT -> currentState.copy(
-                                    brX = ((pos.x - (w - pad)) / scaleX).roundToInt().coerceIn(-300, 300),
-                                    brY = ((pos.y - (h - pad)) / scaleY).roundToInt().coerceIn(-300, 300)
+                                    brX = (((w - pad) - pos.x) / scaleX).roundToInt().coerceIn(0, 300),
+                                    brY = (((h - pad) - pos.y) / scaleY).roundToInt().coerceIn(0, 300)
                                 )
                             }
                             onUpdate(updated, draggingCorner)
@@ -363,9 +506,8 @@ private fun KeystoneTouchCanvas(
         ) {
             val w = size.width
             val h = size.height
-            val pad = 48f
+            val pad = 28f
 
-            // Reference ideal 16:9 frame
             drawRect(
                 color = Color(0x33FFFFFF),
                 topLeft = Offset(pad, pad),
@@ -389,11 +531,9 @@ private fun KeystoneTouchCanvas(
             drawPath(quad, color = Color(0x2200E5FF))
             drawPath(quad, color = Color(0xFF00E5FF), style = Stroke(width = 4f))
 
-            // Internal cross-lines
             drawLine(Color(0x4400E5FF), tl, br, strokeWidth = 1.5f)
             drawLine(Color(0x4400E5FF), tr, bl, strokeWidth = 1.5f)
 
-            // Draw corner handles
             corners.forEach { (corner, pt) ->
                 val isSelected = corner == currentActive
                 drawCircle(
@@ -412,36 +552,60 @@ private fun KeystoneTouchCanvas(
 }
 
 private fun cornerOffsets(state: KeystoneState, w: Float, h: Float): List<Pair<Corner, Offset>> {
-    val pad = 48f
-    val scaleX = ((w - pad * 2) * 0.35f) / 300f
-    val scaleY = ((h - pad * 2) * 0.35f) / 300f
+    val pad = 28f
+    val maxInsetPx = 300f
+    val scaleX = ((w - pad * 2) * 0.35f) / maxInsetPx
+    val scaleY = ((h - pad * 2) * 0.35f) / maxInsetPx
     return listOf(
         Corner.TOP_LEFT to Offset(pad + state.tlX * scaleX, pad + state.tlY * scaleY),
-        Corner.TOP_RIGHT to Offset((w - pad) + state.trX * scaleX, pad + state.trY * scaleY),
-        Corner.BOTTOM_LEFT to Offset(pad + state.blX * scaleX, (h - pad) + state.blY * scaleY),
-        Corner.BOTTOM_RIGHT to Offset((w - pad) + state.brX * scaleX, (h - pad) + state.brY * scaleY)
+        Corner.TOP_RIGHT to Offset((w - pad) - state.trX * scaleX, pad + state.trY * scaleY),
+        Corner.BOTTOM_LEFT to Offset(pad + state.blX * scaleX, (h - pad) - state.blY * scaleY),
+        Corner.BOTTOM_RIGHT to Offset((w - pad) - state.brX * scaleX, (h - pad) - state.brY * scaleY)
     )
 }
 
-private fun nudgeCorner(state: KeystoneState, corner: Corner, dx: Int, dy: Int): KeystoneState {
+/**
+ * Moves the selected corner in natural screen directions (dx>0 moves right, dy>0 moves down),
+ * automatically converting to inward-inset values (0..300) for each corner.
+ */
+private fun nudgeScreenDirection(state: KeystoneState, corner: Corner, dx: Int, dy: Int): KeystoneState {
     return when (corner) {
-        Corner.TOP_LEFT -> state.copy(tlX = (state.tlX + dx).coerceIn(-300, 300), tlY = (state.tlY + dy).coerceIn(-300, 300))
-        Corner.TOP_RIGHT -> state.copy(trX = (state.trX + dx).coerceIn(-300, 300), trY = (state.trY + dy).coerceIn(-300, 300))
-        Corner.BOTTOM_LEFT -> state.copy(blX = (state.blX + dx).coerceIn(-300, 300), blY = (state.blY + dy).coerceIn(-300, 300))
-        Corner.BOTTOM_RIGHT -> state.copy(brX = (state.brX + dx).coerceIn(-300, 300), brY = (state.brY + dy).coerceIn(-300, 300))
+        Corner.TOP_LEFT -> state.copy(
+            tlX = (state.tlX + dx).coerceIn(0, 300),
+            tlY = (state.tlY + dy).coerceIn(0, 300)
+        )
+        Corner.TOP_RIGHT -> state.copy(
+            trX = (state.trX - dx).coerceIn(0, 300),
+            trY = (state.trY + dy).coerceIn(0, 300)
+        )
+        Corner.BOTTOM_LEFT -> state.copy(
+            blX = (state.blX + dx).coerceIn(0, 300),
+            blY = (state.blY - dy).coerceIn(0, 300)
+        )
+        Corner.BOTTOM_RIGHT -> state.copy(
+            brX = (state.brX - dx).coerceIn(0, 300),
+            brY = (state.brY - dy).coerceIn(0, 300)
+        )
     }
 }
 
+private fun cornerShortLabel(corner: Corner): String = when (corner) {
+    Corner.TOP_LEFT -> "TL بالا-چپ"
+    Corner.TOP_RIGHT -> "TR بالا-راست"
+    Corner.BOTTOM_LEFT -> "BL پایین-چپ"
+    Corner.BOTTOM_RIGHT -> "BR پایین-راست"
+}
+
 private fun cornerTitle(corner: Corner): String = when (corner) {
-    Corner.TOP_LEFT -> "بالا-چپ TL"
-    Corner.TOP_RIGHT -> "بالا-راست TR"
-    Corner.BOTTOM_LEFT -> "پایین-چپ BL"
-    Corner.BOTTOM_RIGHT -> "پایین-راست BR"
+    Corner.TOP_LEFT -> "بالا-چپ"
+    Corner.TOP_RIGHT -> "بالا-راست"
+    Corner.BOTTOM_LEFT -> "پایین-چپ"
+    Corner.BOTTOM_RIGHT -> "پایین-راست"
 }
 
 private fun cornerCoordsText(state: KeystoneState, corner: Corner): String = when (corner) {
-    Corner.TOP_LEFT -> "X:${state.tlX}  Y:${state.tlY}"
-    Corner.TOP_RIGHT -> "X:${state.trX}  Y:${state.trY}"
-    Corner.BOTTOM_LEFT -> "X:${state.blX}  Y:${state.blY}"
-    Corner.BOTTOM_RIGHT -> "X:${state.brX}  Y:${state.brY}"
+    Corner.TOP_LEFT -> "X:${state.tlX} Y:${state.tlY}"
+    Corner.TOP_RIGHT -> "X:${state.trX} Y:${state.trY}"
+    Corner.BOTTOM_LEFT -> "X:${state.blX} Y:${state.blY}"
+    Corner.BOTTOM_RIGHT -> "X:${state.brX} Y:${state.brY}"
 }

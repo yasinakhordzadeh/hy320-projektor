@@ -56,18 +56,63 @@ object KeystoneBridge {
         }.getOrDefault(default)
     }
 
+    fun openSettingsPage(context: Context, page: String): Boolean {
+        val tvSettings = "com.android.tv.settings"
+        val componentTarget = when (page) {
+            "picture" -> "$tvSettings/.device.displaysound.aw_displaysound.PictureSettingsActivity"
+            "focus" -> "$tvSettings/.device.displaysound.aw_displaysound.FocusSettingsActivity"
+            "audio" -> "$tvSettings/.device.displaysound.aw_displaysound.audio.AudioSettingsActivity"
+            "display" -> "$tvSettings/.device.displaysound.DisplaySoundActivity"
+            "percent" -> "$tvSettings/.device.display.DisplayPercentageActivity"
+            else -> null
+        }
+
+        if (componentTarget != null) {
+            val parts = componentTarget.split("/")
+            val comp = android.content.ComponentName(parts[0], parts[0] + parts[1])
+            val ok = runCatching {
+                val intent = Intent().apply {
+                    component = comp
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+
+        val action = when (page) {
+            "wifi" -> Settings.ACTION_WIFI_SETTINGS
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "apps" -> Settings.ACTION_APPLICATION_SETTINGS
+            "display", "picture", "focus" -> Settings.ACTION_DISPLAY_SETTINGS
+            "audio" -> Settings.ACTION_SOUND_SETTINGS
+            else -> Settings.ACTION_SETTINGS
+        }
+        return runCatching {
+            val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
     fun readCurrentKeystone(): KeystoneState {
-        val zoomFloat = getProp("persist.display.keystone_zoom_h", "100.0").toFloatOrNull() ?: 100f
+        val zh = (getProp("persist.display.keystone_zoom_h", "100.0").toFloatOrNull() ?: 100f)
+            .roundToInt().coerceIn(50, 100)
+        val zv = (getProp("persist.display.keystone_zoom_v", "100.0").toFloatOrNull() ?: 100f)
+            .roundToInt().coerceIn(50, 100)
         return KeystoneState(
-            tlX = getProp("persist.display.keystone_ltx", "0").toIntOrNull() ?: 0,
-            tlY = getProp("persist.display.keystone_lty", "0").toIntOrNull() ?: 0,
-            trX = getProp("persist.display.keystone_rtx", "0").toIntOrNull() ?: 0,
-            trY = getProp("persist.display.keystone_rty", "0").toIntOrNull() ?: 0,
-            blX = getProp("persist.display.keystone_lbx", "0").toIntOrNull() ?: 0,
-            blY = getProp("persist.display.keystone_lby", "0").toIntOrNull() ?: 0,
-            brX = getProp("persist.display.keystone_rbx", "0").toIntOrNull() ?: 0,
-            brY = getProp("persist.display.keystone_rby", "0").toIntOrNull() ?: 0,
-            zoom = zoomFloat.roundToInt().coerceIn(50, 100)
+            tlX = kotlin.math.abs(getProp("persist.display.keystone_ltx", "0").toIntOrNull() ?: 0),
+            tlY = kotlin.math.abs(getProp("persist.display.keystone_lty", "0").toIntOrNull() ?: 0),
+            trX = kotlin.math.abs(getProp("persist.display.keystone_rtx", "0").toIntOrNull() ?: 0),
+            trY = kotlin.math.abs(getProp("persist.display.keystone_rty", "0").toIntOrNull() ?: 0),
+            blX = kotlin.math.abs(getProp("persist.display.keystone_lbx", "0").toIntOrNull() ?: 0),
+            blY = kotlin.math.abs(getProp("persist.display.keystone_lby", "0").toIntOrNull() ?: 0),
+            brX = kotlin.math.abs(getProp("persist.display.keystone_rbx", "0").toIntOrNull() ?: 0),
+            brY = kotlin.math.abs(getProp("persist.display.keystone_rby", "0").toIntOrNull() ?: 0),
+            zoom = zh,
+            zoomH = zh,
+            zoomV = zv
         )
     }
 
@@ -137,9 +182,10 @@ object KeystoneBridge {
                 hwParcelClass.getMethod("writeInterfaceToken", String::class.java)
                     .invoke(req, "vendor.display.config@1.0::IDisplayConfig")
                 val writeFloat = hwParcelClass.getMethod("writeFloat", Float::class.javaPrimitiveType)
-                val z = state.zoom.coerceIn(50, 100).toFloat()
-                writeFloat.invoke(req, z)
-                writeFloat.invoke(req, z)
+                val zh = state.zoomH.coerceIn(50, 100).toFloat()
+                val zv = state.zoomV.coerceIn(50, 100).toFloat()
+                writeFloat.invoke(req, zh)
+                writeFloat.invoke(req, zv)
 
                 val (w, h) = getScreenSize()
                 val maxInsetX = (w * 0.35f).toInt()
@@ -196,6 +242,74 @@ object KeystoneBridge {
             }
         } catch (t: Throwable) {
             false to (t.cause?.message ?: t.message ?: "HwBinder error")
+        }
+    }
+
+    fun setKeystoneEnable(enabled: Boolean): Pair<Boolean, String> =
+        transactSimple(35, "KeystoneEnable") { req, hwParcelClass ->
+            hwParcelClass.getMethod("writeBool", Boolean::class.javaPrimitiveType).invoke(req, enabled)
+        }
+
+    fun setKeystoneRotate(mode: Int): Pair<Boolean, String> =
+        transactSimple(37, "KeystoneRotate") { req, hwParcelClass ->
+            val writeInt = hwParcelClass.getMethod("writeInt32", Int::class.javaPrimitiveType)
+            writeInt.invoke(req, 0) // display 0
+            writeInt.invoke(req, mode.coerceIn(0, 3))
+        }
+
+    fun setKeystoneFlip(hFlip: Boolean, vFlip: Boolean): Pair<Boolean, String> =
+        transactSimple(38, "KeystoneFlip") { req, hwParcelClass ->
+            val writeBool = hwParcelClass.getMethod("writeBool", Boolean::class.javaPrimitiveType)
+            writeBool.invoke(req, hFlip)
+            writeBool.invoke(req, vFlip)
+        }
+
+    fun setPictureEnhance(item: Int, value: Int): Pair<Boolean, String> =
+        transactSimple(23, "PictureEnhance") { req, hwParcelClass ->
+            val writeInt = hwParcelClass.getMethod("writeInt32", Int::class.javaPrimitiveType)
+            writeInt.invoke(req, 0) // display 0
+            writeInt.invoke(req, item)
+            writeInt.invoke(req, value.coerceIn(0, 100))
+        }
+
+    @SuppressLint("PrivateApi")
+    private fun transactSimple(
+        txCode: Int,
+        label: String,
+        writeArgs: (Any, Class<*>) -> Unit
+    ): Pair<Boolean, String> {
+        return try {
+            val hwBinderClass = Class.forName("android.os.HwBinder")
+            val getService = hwBinderClass.getMethod("getService", String::class.java, String::class.java)
+            val remote = getService.invoke(null, "vendor.display.config@1.0::IDisplayConfig", "default")
+                ?: return false to "$label: service is null"
+
+            val hwParcelClass = Class.forName("android.os.HwParcel")
+            val req = hwParcelClass.getConstructor().newInstance()
+            val reply = hwParcelClass.getConstructor().newInstance()
+            try {
+                hwParcelClass.getMethod("writeInterfaceToken", String::class.java)
+                    .invoke(req, "vendor.display.config@1.0::IDisplayConfig")
+                writeArgs(req, hwParcelClass)
+
+                val iHwBinderClass = Class.forName("android.os.IHwBinder")
+                iHwBinderClass.getMethod(
+                    "transact",
+                    Int::class.javaPrimitiveType,
+                    hwParcelClass,
+                    hwParcelClass,
+                    Int::class.javaPrimitiveType
+                ).invoke(remote, txCode, req, reply, 0)
+
+                hwParcelClass.getMethod("verifySuccess").invoke(reply)
+                val ret = hwParcelClass.getMethod("readInt32").invoke(reply) as Int
+                if (ret == 0) true to "$label اعمال شد ✅" else false to "$label returned $ret"
+            } finally {
+                runCatching { hwParcelClass.getMethod("releaseTemporaryStorage").invoke(req) }
+                runCatching { hwParcelClass.getMethod("release").invoke(reply) }
+            }
+        } catch (t: Throwable) {
+            false to (t.cause?.message ?: t.message ?: "$label error")
         }
     }
 

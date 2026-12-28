@@ -296,6 +296,37 @@ class ProjectorAgentService : Service() {
                 )
             }
 
+            is RemoteCommand.SetKeystoneFlip -> {
+                val (ok, msg) = KeystoneBridge.setKeystoneFlip(cmd.hFlip, cmd.vFlip)
+                AgentResponse(ok = ok, type = "set_keystone_flip", message = msg,
+                    accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
+            }
+
+            is RemoteCommand.SetKeystoneRotate -> {
+                val (ok, msg) = KeystoneBridge.setKeystoneRotate(cmd.mode)
+                AgentResponse(ok = ok, type = "set_keystone_rotate", message = msg,
+                    accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
+            }
+
+            is RemoteCommand.SetKeystoneEnable -> {
+                val (ok, msg) = KeystoneBridge.setKeystoneEnable(cmd.enabled)
+                AgentResponse(ok = ok, type = "set_keystone_enable", message = msg,
+                    accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
+            }
+
+            is RemoteCommand.SetPictureEnhance -> {
+                val (ok, msg) = KeystoneBridge.setPictureEnhance(cmd.item, cmd.value)
+                AgentResponse(ok = ok, type = "set_picture_enhance", message = msg,
+                    accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
+            }
+
+            is RemoteCommand.OpenSettingsPage -> {
+                val opened = KeystoneBridge.openSettingsPage(this, cmd.page)
+                AgentResponse(ok = opened, type = "open_settings_page",
+                    message = if (opened) "تنظیمات باز شد" else "صفحه پیدا نشد",
+                    accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
+            }
+
             is RemoteCommand.SendKey -> {
                 val ok = handleKey(cmd.keyCode)
                 AgentResponse(
