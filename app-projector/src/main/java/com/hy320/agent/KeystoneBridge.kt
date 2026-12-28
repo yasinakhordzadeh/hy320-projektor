@@ -112,6 +112,15 @@ object KeystoneBridge {
     }
 
     @SuppressLint("PrivateApi")
+    private fun getScreenSize(): Pair<Int, Int> {
+        val raw = getProp("persist.vendor.disp.screensize", "1280x720")
+        val parts = raw.split("x")
+        val w = parts.getOrNull(0)?.toIntOrNull() ?: 1280
+        val h = parts.getOrNull(1)?.toIntOrNull() ?: 720
+        return w.coerceAtLeast(640) to h.coerceAtLeast(360)
+    }
+
+    @SuppressLint("PrivateApi")
     private fun tryCallIDisplayConfig(state: KeystoneState): Pair<Boolean, String> {
         return try {
             val hwBinderClass = Class.forName("android.os.HwBinder")
@@ -128,9 +137,22 @@ object KeystoneBridge {
                 hwParcelClass.getMethod("writeInterfaceToken", String::class.java)
                     .invoke(req, "vendor.display.config@1.0::IDisplayConfig")
                 val writeFloat = hwParcelClass.getMethod("writeFloat", Float::class.javaPrimitiveType)
-                val z = state.zoom.toFloat()
+                val z = state.zoom.coerceIn(50, 100).toFloat()
                 writeFloat.invoke(req, z)
                 writeFloat.invoke(req, z)
+
+                val (w, h) = getScreenSize()
+                val maxInsetX = (w * 0.35f).toInt()
+                val maxInsetY = (h * 0.35f).toInt()
+
+                val tlX = kotlin.math.abs(state.tlX).coerceIn(0, maxInsetX)
+                val tlY = kotlin.math.abs(state.tlY).coerceIn(0, maxInsetY)
+                val trX = w - kotlin.math.abs(state.trX).coerceIn(0, maxInsetX)
+                val trY = kotlin.math.abs(state.trY).coerceIn(0, maxInsetY)
+                val blX = kotlin.math.abs(state.blX).coerceIn(0, maxInsetX)
+                val blY = h - kotlin.math.abs(state.blY).coerceIn(0, maxInsetY)
+                val brX = w - kotlin.math.abs(state.brX).coerceIn(0, maxInsetX)
+                val brY = h - kotlin.math.abs(state.brY).coerceIn(0, maxInsetY)
 
                 val blobCtor = hwBlobClass.getConstructor(Int::class.javaPrimitiveType)
                 val putInt32 = hwBlobClass.getMethod(
@@ -147,10 +169,10 @@ object KeystoneBridge {
                     writeBuffer.invoke(req, blob)
                 }
 
-                writePoint(state.tlX, state.tlY)
-                writePoint(state.trX, state.trY)
-                writePoint(state.blX, state.blY)
-                writePoint(state.brX, state.brY)
+                writePoint(tlX, tlY)
+                writePoint(trX, trY)
+                writePoint(blX, blY)
+                writePoint(brX, brY)
 
                 val iHwBinderClass = Class.forName("android.os.IHwBinder")
                 val transact = iHwBinderClass.getMethod(
