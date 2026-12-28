@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.hy320.shared.AppUpdater
@@ -26,25 +27,30 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#0D1117"))
+            isFillViewport = true
+        }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(Color.parseColor("#0D1117"))
-            setPadding(48, 48, 48, 48)
+            setPadding(36, 24, 36, 24)
         }
 
         val title = TextView(this).apply {
             text = "HY320 Projector Agent"
-            textSize = 28f
+            textSize = 22f
             setTextColor(Color.parseColor("#00E5FF"))
             gravity = Gravity.CENTER
         }
 
         statusText = TextView(this).apply {
-            textSize = 18f
+            textSize = 14f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 32)
+            setPadding(0, 10, 0, 14)
         }
 
         overlayBtn = createButton("۱. فعال‌سازی مجوز نمایش روی صفحه (Overlay)") {
@@ -85,12 +91,13 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(title)
         root.addView(statusText)
+        root.addView(updateBtn)
         root.addView(overlayBtn)
         root.addView(accBtn)
         root.addView(testGridBtn)
         root.addView(devSettingsBtn)
-        root.addView(updateBtn)
-        setContentView(root)
+        scroll.addView(root)
+        setContentView(scroll)
 
         startAgentService()
     }
@@ -174,7 +181,7 @@ class MainActivity : AppCompatActivity() {
     private fun createButton(label: String, onClick: () -> Unit): Button {
         return Button(this).apply {
             text = label
-            textSize = 16f
+            textSize = 14f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1F2937"))
             isFocusable = true
@@ -183,11 +190,11 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                setMargins(0, 12, 0, 12)
-                width = 760
+                setMargins(0, 6, 0, 6)
+                width = 720
             }
             layoutParams = lp
-            setPadding(24, 20, 24, 20)
+            setPadding(20, 12, 20, 12)
             setOnClickListener { onClick() }
         }
     }
