@@ -85,6 +85,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val batteryBtn = createButton("۳. جلوگیری از بسته شدن اپ در پس‌زمینه (Battery)") {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                runCatching {
+                    val intent = Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                }.onFailure {
+                    runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                }
+            }
+        }
+
         updateBtn = createButton("آپدیت نرم‌افزار (نسخه ${AppUpdater.getCurrentVersionName(this)})") {
             checkAndInstallUpdate()
         }
@@ -94,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(updateBtn)
         root.addView(overlayBtn)
         root.addView(accBtn)
+        root.addView(batteryBtn)
         root.addView(testGridBtn)
         root.addView(devSettingsBtn)
         scroll.addView(root)

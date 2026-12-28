@@ -314,13 +314,6 @@ fun ControllerApp() {
                 )
 
                 1 -> ProjectorSettingsScreen(
-                    onPictureEnhanceChange = { item, value ->
-                        val now = System.currentTimeMillis()
-                        if (connected && now - lastSendTime >= 45L) {
-                            lastSendTime = now
-                            sendCommand(RemoteCommand.SetPictureEnhance(item, value))
-                        }
-                    },
                     onOpenSettingsPage = { page ->
                         if (connected) sendCommand(RemoteCommand.OpenSettingsPage(page), updateStatus = true)
                     }

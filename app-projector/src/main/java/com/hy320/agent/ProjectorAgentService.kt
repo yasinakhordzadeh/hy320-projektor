@@ -81,11 +81,13 @@ class ProjectorAgentService : Service() {
     private var cursorX = 400f
     private var cursorY = 300f
     private val hideCursorRunnable = Runnable { removeCursor() }
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        acquireWifiLock()
         startForegroundWithNotification()
         startUdpDiscoveryServer()
         startTcpControlServer()
@@ -110,10 +112,22 @@ class ProjectorAgentService : Service() {
             hideGrid()
             removeCursor()
         }
+        runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
         runCatching { udpSocket?.close() }
         runCatching { tcpServer?.close() }
         executor.shutdownNow()
         super.onDestroy()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun acquireWifiLock() {
+        runCatching {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "HY320Agent:WifiLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

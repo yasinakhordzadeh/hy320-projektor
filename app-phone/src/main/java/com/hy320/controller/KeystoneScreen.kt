@@ -293,6 +293,52 @@ fun KeystoneScreen(
             ) { Text("تراز راست", fontSize = 11.sp) }
         }
 
+        // Trapezoid / Directional Keystone Correction (Vertical & Horizontal Tilt)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val vTilt = ((state.blX + state.brX) / 2) - ((state.tlX + state.trX) / 2)
+                val hTilt = ((state.trY + state.brY) / 2) - ((state.tlY + state.blY) / 2)
+
+                Text("تصحیح کیستون (زاویه بالا/پایین و چپ/راست):", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+
+                Text("زاویه عمودی (بالا ◀──▶ پایین): $vTilt", color = Color.White, fontSize = 12.sp)
+                Slider(
+                    value = vTilt.toFloat().coerceIn(-220f, 220f),
+                    onValueChange = { v ->
+                        val tilt = v.roundToInt().coerceIn(-220, 220)
+                        val updated = if (tilt >= 0) {
+                            state.copy(tlX = 0, trX = 0, blX = tilt, brX = tilt)
+                        } else {
+                            state.copy(tlX = -tilt, trX = -tilt, blX = 0, brX = 0)
+                        }
+                        onStateChange(updated, activeCorner)
+                    },
+                    valueRange = -220f..220f
+                )
+
+                Text("زاویه افقی (چپ ◀──▶ راست): $hTilt", color = Color.White, fontSize = 12.sp)
+                Slider(
+                    value = hTilt.toFloat().coerceIn(-200f, 200f),
+                    onValueChange = { v ->
+                        val tilt = v.roundToInt().coerceIn(-200, 200)
+                        val updated = if (tilt >= 0) {
+                            state.copy(tlY = 0, blY = 0, trY = tilt, brY = tilt)
+                        } else {
+                            state.copy(tlY = -tilt, blY = -tilt, trY = 0, brY = 0)
+                        }
+                        onStateChange(updated, activeCorner)
+                    },
+                    valueRange = -200f..200f
+                )
+            }
+        }
+
         // Zoom H & V Sliders
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
