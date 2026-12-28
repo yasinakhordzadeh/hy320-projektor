@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">HY320 Agent</string>
+    <string name="accessibility_desc">اجازه کنترل سریع ریموت، ماوس و تنظیمات صفحه HY320 از طریق گوشی</string>
+</resources>
