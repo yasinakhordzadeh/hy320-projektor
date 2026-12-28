@@ -66,6 +66,19 @@ class MainActivity : AppCompatActivity() {
             startService(intent)
         }
 
+        val devSettingsBtn = createButton("باز کردن تنظیمات مخفی اندروید (About / Developer)") {
+            val openedDev = runCatching {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                true
+            }.getOrDefault(false)
+            if (!openedDev) {
+                runCatching { startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
+                    .onFailure {
+                        runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                    }
+            }
+        }
+
         updateBtn = createButton("آپدیت نرم‌افزار (نسخه ${AppUpdater.getCurrentVersionName(this)})") {
             checkAndInstallUpdate()
         }
@@ -75,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(overlayBtn)
         root.addView(accBtn)
         root.addView(testGridBtn)
+        root.addView(devSettingsBtn)
         root.addView(updateBtn)
         setContentView(root)
 

@@ -169,6 +169,29 @@ object KeystoneBridge {
         }
         result.put("packages", pkgsArr)
 
+        // Probe projection/keystone activities in system settings packages
+        val actsArr = JSONArray()
+        val inspectPkgs = listOf(
+            "com.softwinner.settingsassist",
+            "com.softwinner.settingssetup",
+            "com.android.tv.settings"
+        )
+        runCatching {
+            val pm = context.packageManager
+            for (pkg in inspectPkgs) {
+                @Suppress("DEPRECATION")
+                val info = runCatching { pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES) }.getOrNull()
+                info?.activities?.forEach { act ->
+                    val name = act.name
+                    val l = name.lowercase()
+                    if (l.contains("keystone") || l.contains("project") || l.contains("zoom") || l.contains("display") || l.contains("dev")) {
+                        actsArr.put("$pkg/$name (exported=${act.exported})")
+                    }
+                }
+            }
+        }
+        result.put("activities", actsArr)
+
         return result.toString()
     }
 }
