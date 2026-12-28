@@ -314,15 +314,6 @@ fun ControllerApp() {
                 )
 
                 1 -> ProjectorSettingsScreen(
-                    onFlipChange = { h, v ->
-                        if (connected) sendCommand(RemoteCommand.SetKeystoneFlip(h, v), updateStatus = true)
-                    },
-                    onRotateChange = { mode ->
-                        if (connected) sendCommand(RemoteCommand.SetKeystoneRotate(mode), updateStatus = true)
-                    },
-                    onKeystoneEnableChange = { enabled ->
-                        if (connected) sendCommand(RemoteCommand.SetKeystoneEnable(enabled), updateStatus = true)
-                    },
                     onPictureEnhanceChange = { item, value ->
                         val now = System.currentTimeMillis()
                         if (connected && now - lastSendTime >= 45L) {

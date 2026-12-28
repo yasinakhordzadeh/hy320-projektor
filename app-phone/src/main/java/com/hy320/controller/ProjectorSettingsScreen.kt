@@ -16,17 +16,9 @@ import kotlin.math.roundToInt
 
 @Composable
 fun ProjectorSettingsScreen(
-    onFlipChange: (Boolean, Boolean) -> Unit,
-    onRotateChange: (Int) -> Unit,
-    onKeystoneEnableChange: (Boolean) -> Unit,
     onPictureEnhanceChange: (Int, Int) -> Unit,
     onOpenSettingsPage: (String) -> Unit
 ) {
-    var hFlip by remember { mutableStateOf(false) }
-    var vFlip by remember { mutableStateOf(false) }
-    var rotateMode by remember { mutableIntStateOf(0) }
-    var keystoneEnabled by remember { mutableStateOf(true) }
-
     var brightness by remember { mutableIntStateOf(50) }
     var contrast by remember { mutableIntStateOf(50) }
     var saturation by remember { mutableIntStateOf(50) }
@@ -39,52 +31,6 @@ fun ProjectorSettingsScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Projection Orientation & Keystone Toggle
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("حالت نصب و جهت تصویر", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold)
-
-                SettingSwitchRow("کیستون فعال (Keystone)", keystoneEnabled) {
-                    keystoneEnabled = it
-                    onKeystoneEnableChange(it)
-                }
-
-                SettingSwitchRow("آینه افقی (پشت‌پرده / Mirror)", hFlip) {
-                    hFlip = it
-                    onFlipChange(hFlip, vFlip)
-                }
-
-                SettingSwitchRow("وارونه عمودی (نصب سقفی / Ceiling)", vFlip) {
-                    vFlip = it
-                    onFlipChange(hFlip, vFlip)
-                }
-
-                Text("چرخش تصویر:", color = Color(0xFF9CA3AF), fontSize = 12.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(0 to "0°", 1 to "90°", 2 to "180°", 3 to "270°").forEach { (mode, label) ->
-                        FilterChip(
-                            selected = rotateMode == mode,
-                            onClick = {
-                                rotateMode = mode
-                                onRotateChange(mode)
-                            },
-                            label = { Text(label, fontSize = 12.sp) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-
         // Picture Enhance Sliders
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
