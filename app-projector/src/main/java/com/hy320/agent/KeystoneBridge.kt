@@ -72,11 +72,16 @@ object KeystoneBridge {
     }
 
     /**
-     * Writes Allwinner H723 persist.display.keystone_* properties.
-     * Tries SystemProperties.set first, then su -c setprop if available on userdebug.
+     * Calls vendor.display.config@1.0::IDisplayConfig.keystoneSetCoordinates (transact code 36)
+     * directly via HwBinder reflection, with SystemProperties/su fallbacks.
      */
     @SuppressLint("PrivateApi")
     fun tryApplyDirectKeystone(state: KeystoneState): Pair<Boolean, String> {
+        val hidlResult = tryCallIDisplayConfig(state)
+        if (hidlResult.first) {
+            return hidlResult
+        }
+
         val zoomStr = String.format(java.util.Locale.US, "%.1f", state.zoom.toFloat())
         val props = mapOf(
             "persist.display.keystone_ltx" to state.tlX.toString(),
@@ -91,25 +96,11 @@ object KeystoneBridge {
             "persist.display.keystone_zoom_v" to zoomStr
         )
 
-        // 1. Try direct SystemProperties.set
-        val directOk = runCatching {
-            val spClass = Class.forName("android.os.SystemProperties")
-            val setMethod = spClass.getMethod("set", String::class.java, String::class.java)
-            props.forEach { (k, v) -> setMethod.invoke(null, k, v) }
-            true
-        }.getOrDefault(false)
-
-        if (directOk && getProp("persist.display.keystone_ltx") == state.tlX.toString()) {
-            // Trigger SurfaceFlinger / hwcomposer refresh if possible
-            runCatching { Runtime.getRuntime().exec(arrayOf("sh", "-c", "service call SurfaceFlinger 1006")) }
-            return true to "کیستون مستقیم اعمال شد ✅"
-        }
-
-        // 2. Try su -c setprop (available on many userdebug H723 builds)
+        // Fallback: su 0 setprop
         val cmd = props.entries.joinToString("; ") { (k, v) -> "setprop $k $v" } +
             "; service call SurfaceFlinger 1006"
         val suOk = runCatching {
-            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            val p = Runtime.getRuntime().exec(arrayOf("/system/xbin/su", "0", "sh", "-c", cmd))
             p.waitFor() == 0
         }.getOrDefault(false)
 
@@ -117,7 +108,73 @@ object KeystoneBridge {
             return true to "کیستون با دسترسی سیستمی اعمال شد ✅"
         }
 
-        return false to "فریمور اندروید ۱۴ اجازه تغییر مستقیم persist.display.keystone_* را بدون ADB/Root نداد."
+        return false to "خطای HIDL: ${hidlResult.second}"
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun tryCallIDisplayConfig(state: KeystoneState): Pair<Boolean, String> {
+        return try {
+            val hwBinderClass = Class.forName("android.os.HwBinder")
+            val getService = hwBinderClass.getMethod("getService", String::class.java, String::class.java)
+            val remote = getService.invoke(null, "vendor.display.config@1.0::IDisplayConfig", "default")
+                ?: return false to "IDisplayConfig service is null"
+
+            val hwParcelClass = Class.forName("android.os.HwParcel")
+            val hwBlobClass = Class.forName("android.os.HwBlob")
+            val req = hwParcelClass.getConstructor().newInstance()
+            val reply = hwParcelClass.getConstructor().newInstance()
+
+            try {
+                hwParcelClass.getMethod("writeInterfaceToken", String::class.java)
+                    .invoke(req, "vendor.display.config@1.0::IDisplayConfig")
+                val writeFloat = hwParcelClass.getMethod("writeFloat", Float::class.javaPrimitiveType)
+                val z = state.zoom.toFloat()
+                writeFloat.invoke(req, z)
+                writeFloat.invoke(req, z)
+
+                val blobCtor = hwBlobClass.getConstructor(Int::class.javaPrimitiveType)
+                val putInt32 = hwBlobClass.getMethod(
+                    "putInt32",
+                    Long::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType
+                )
+                val writeBuffer = hwParcelClass.getMethod("writeBuffer", hwBlobClass)
+
+                fun writePoint(x: Int, y: Int) {
+                    val blob = blobCtor.newInstance(8)
+                    putInt32.invoke(blob, 0L, x)
+                    putInt32.invoke(blob, 4L, y)
+                    writeBuffer.invoke(req, blob)
+                }
+
+                writePoint(state.tlX, state.tlY)
+                writePoint(state.trX, state.trY)
+                writePoint(state.blX, state.blY)
+                writePoint(state.brX, state.brY)
+
+                val iHwBinderClass = Class.forName("android.os.IHwBinder")
+                val transact = iHwBinderClass.getMethod(
+                    "transact",
+                    Int::class.javaPrimitiveType,
+                    hwParcelClass,
+                    hwParcelClass,
+                    Int::class.javaPrimitiveType
+                )
+                transact.invoke(remote, 36, req, reply, 0)
+                hwParcelClass.getMethod("verifySuccess").invoke(reply)
+                val ret = hwParcelClass.getMethod("readInt32").invoke(reply) as Int
+                if (ret == 0) {
+                    true to "کیستون مستقیم اعمال شد ✅"
+                } else {
+                    false to "IDisplayConfig returned $ret"
+                }
+            } finally {
+                runCatching { hwParcelClass.getMethod("releaseTemporaryStorage").invoke(req) }
+                runCatching { hwParcelClass.getMethod("release").invoke(reply) }
+            }
+        } catch (t: Throwable) {
+            false to (t.cause?.message ?: t.message ?: "HwBinder error")
+        }
     }
 
     fun probeSystem(context: Context): String {
