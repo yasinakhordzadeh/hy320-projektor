@@ -333,27 +333,27 @@ private fun KeystoneTouchCanvas(
                             change.consume()
                             val w = size.width.toFloat().coerceAtLeast(1f)
                             val h = size.height.toFloat().coerceAtLeast(1f)
-                            val pad = 28f
-                            val maxInsetX = (w - pad * 2) * 0.45f
-                            val maxInsetY = (h - pad * 2) * 0.45f
+                            val pad = 48f
+                            val scaleX = ((w - pad * 2) * 0.35f) / 300f
+                            val scaleY = ((h - pad * 2) * 0.35f) / 300f
                             val pos = change.position
 
                             val updated = when (draggingCorner) {
                                 Corner.TOP_LEFT -> currentState.copy(
-                                    tlX = (((pos.x - pad) / maxInsetX) * 100f).roundToInt().coerceIn(0, 100),
-                                    tlY = (((pos.y - pad) / maxInsetY) * 100f).roundToInt().coerceIn(0, 100)
+                                    tlX = ((pos.x - pad) / scaleX).roundToInt().coerceIn(-300, 300),
+                                    tlY = ((pos.y - pad) / scaleY).roundToInt().coerceIn(-300, 300)
                                 )
                                 Corner.TOP_RIGHT -> currentState.copy(
-                                    trX = ((((w - pad) - pos.x) / maxInsetX) * 100f).roundToInt().coerceIn(0, 100),
-                                    trY = (((pos.y - pad) / maxInsetY) * 100f).roundToInt().coerceIn(0, 100)
+                                    trX = ((pos.x - (w - pad)) / scaleX).roundToInt().coerceIn(-300, 300),
+                                    trY = ((pos.y - pad) / scaleY).roundToInt().coerceIn(-300, 300)
                                 )
                                 Corner.BOTTOM_LEFT -> currentState.copy(
-                                    blX = (((pos.x - pad) / maxInsetX) * 100f).roundToInt().coerceIn(0, 100),
-                                    blY = ((((h - pad) - pos.y) / maxInsetY) * 100f).roundToInt().coerceIn(0, 100)
+                                    blX = ((pos.x - pad) / scaleX).roundToInt().coerceIn(-300, 300),
+                                    blY = ((pos.y - (h - pad)) / scaleY).roundToInt().coerceIn(-300, 300)
                                 )
                                 Corner.BOTTOM_RIGHT -> currentState.copy(
-                                    brX = ((((w - pad) - pos.x) / maxInsetX) * 100f).roundToInt().coerceIn(0, 100),
-                                    brY = ((((h - pad) - pos.y) / maxInsetY) * 100f).roundToInt().coerceIn(0, 100)
+                                    brX = ((pos.x - (w - pad)) / scaleX).roundToInt().coerceIn(-300, 300),
+                                    brY = ((pos.y - (h - pad)) / scaleY).roundToInt().coerceIn(-300, 300)
                                 )
                             }
                             onUpdate(updated, draggingCorner)
@@ -363,7 +363,7 @@ private fun KeystoneTouchCanvas(
         ) {
             val w = size.width
             val h = size.height
-            val pad = 28f
+            val pad = 48f
 
             // Reference ideal 16:9 frame
             drawRect(
@@ -412,23 +412,23 @@ private fun KeystoneTouchCanvas(
 }
 
 private fun cornerOffsets(state: KeystoneState, w: Float, h: Float): List<Pair<Corner, Offset>> {
-    val pad = 28f
-    val maxInsetX = (w - pad * 2) * 0.45f
-    val maxInsetY = (h - pad * 2) * 0.45f
+    val pad = 48f
+    val scaleX = ((w - pad * 2) * 0.35f) / 300f
+    val scaleY = ((h - pad * 2) * 0.35f) / 300f
     return listOf(
-        Corner.TOP_LEFT to Offset(pad + maxInsetX * (state.tlX / 100f), pad + maxInsetY * (state.tlY / 100f)),
-        Corner.TOP_RIGHT to Offset((w - pad) - maxInsetX * (state.trX / 100f), pad + maxInsetY * (state.trY / 100f)),
-        Corner.BOTTOM_LEFT to Offset(pad + maxInsetX * (state.blX / 100f), (h - pad) - maxInsetY * (state.blY / 100f)),
-        Corner.BOTTOM_RIGHT to Offset((w - pad) - maxInsetX * (state.brX / 100f), (h - pad) - maxInsetY * (state.brY / 100f))
+        Corner.TOP_LEFT to Offset(pad + state.tlX * scaleX, pad + state.tlY * scaleY),
+        Corner.TOP_RIGHT to Offset((w - pad) + state.trX * scaleX, pad + state.trY * scaleY),
+        Corner.BOTTOM_LEFT to Offset(pad + state.blX * scaleX, (h - pad) + state.blY * scaleY),
+        Corner.BOTTOM_RIGHT to Offset((w - pad) + state.brX * scaleX, (h - pad) + state.brY * scaleY)
     )
 }
 
 private fun nudgeCorner(state: KeystoneState, corner: Corner, dx: Int, dy: Int): KeystoneState {
     return when (corner) {
-        Corner.TOP_LEFT -> state.copy(tlX = (state.tlX + dx).coerceIn(0, 100), tlY = (state.tlY + dy).coerceIn(0, 100))
-        Corner.TOP_RIGHT -> state.copy(trX = (state.trX - dx).coerceIn(0, 100), trY = (state.trY + dy).coerceIn(0, 100))
-        Corner.BOTTOM_LEFT -> state.copy(blX = (state.blX + dx).coerceIn(0, 100), blY = (state.blY - dy).coerceIn(0, 100))
-        Corner.BOTTOM_RIGHT -> state.copy(brX = (state.brX - dx).coerceIn(0, 100), brY = (state.brY - dy).coerceIn(0, 100))
+        Corner.TOP_LEFT -> state.copy(tlX = (state.tlX + dx).coerceIn(-300, 300), tlY = (state.tlY + dy).coerceIn(-300, 300))
+        Corner.TOP_RIGHT -> state.copy(trX = (state.trX + dx).coerceIn(-300, 300), trY = (state.trY + dy).coerceIn(-300, 300))
+        Corner.BOTTOM_LEFT -> state.copy(blX = (state.blX + dx).coerceIn(-300, 300), blY = (state.blY + dy).coerceIn(-300, 300))
+        Corner.BOTTOM_RIGHT -> state.copy(brX = (state.brX + dx).coerceIn(-300, 300), brY = (state.brY + dy).coerceIn(-300, 300))
     }
 }
 

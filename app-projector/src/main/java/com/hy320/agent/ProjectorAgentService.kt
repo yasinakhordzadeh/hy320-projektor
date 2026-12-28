@@ -283,6 +283,19 @@ class ProjectorAgentService : Service() {
                 )
             }
 
+            is RemoteCommand.ReadKeystone -> {
+                val current = KeystoneBridge.readCurrentKeystone()
+                AgentResponse(
+                    ok = true,
+                    type = "read_keystone",
+                    message = "Keystone read",
+                    accessibilityEnabled = accEnabled,
+                    overlayEnabled = overlayEnabled,
+                    deviceModel = model,
+                    payload = current.toJson().toString()
+                )
+            }
+
             is RemoteCommand.SendKey -> {
                 val ok = handleKey(cmd.keyCode)
                 AgentResponse(

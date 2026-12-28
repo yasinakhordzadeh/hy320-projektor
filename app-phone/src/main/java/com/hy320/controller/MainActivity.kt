@@ -31,6 +31,7 @@ import com.hy320.shared.UpdateCheckResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,6 +121,13 @@ fun ControllerApp() {
                 ipInput = ip
                 storage.saveLastIp(ip)
                 statusMessage = "متصل به ${res.deviceModel} ($ip)"
+                // Sync current keystone values from projector firmware
+                val ksRes = client.send(RemoteCommand.ReadKeystone)
+                if (ksRes != null && ksRes.ok && ksRes.payload.isNotBlank()) {
+                    runCatching {
+                        keystoneState = KeystoneState.fromJson(JSONObject(ksRes.payload))
+                    }
+                }
             } else {
                 connected = false
                 statusMessage = "اتصال ناموفق به $ip (مطمئن شوید اپ روی پروژکتور باز است)"
@@ -267,7 +275,7 @@ fun ControllerApp() {
                         val now = System.currentTimeMillis()
                         if (connected && now - lastSendTime >= 45L) {
                             lastSendTime = now
-                            sendCommand(RemoteCommand.ApplyKeystone(newState))
+                            sendCommand(RemoteCommand.ApplyKeystone(newState), updateStatus = true)
                             if (gridVisible) {
                                 sendCommand(RemoteCommand.SetGrid(true, gridStyle, corner, newState))
                             }

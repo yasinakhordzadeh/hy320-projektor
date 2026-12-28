@@ -105,6 +105,12 @@ sealed class RemoteCommand {
         }.toString()
     }
 
+    data object ReadKeystone : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "read_keystone")
+        }.toString()
+    }
+
     data class SendKey(val keyCode: Int) : RemoteCommand() {
         override fun toJsonString(): String = JSONObject().apply {
             put("type", "send_key")
@@ -155,6 +161,7 @@ sealed class RemoteCommand {
                 )
                 "open_keystone_settings" -> OpenKeystoneSettings
                 "probe_system" -> ProbeSystem
+                "read_keystone" -> ReadKeystone
                 "send_key" -> SendKey(json.optInt("keyCode", 0))
                 "send_text" -> SendText(json.optString("text", ""))
                 "mouse_move" -> MouseMove(
