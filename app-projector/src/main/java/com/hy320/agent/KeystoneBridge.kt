@@ -57,36 +57,14 @@ object KeystoneBridge {
     }
 
     fun openSettingsPage(context: Context, page: String): Boolean {
-        val tvSettings = "com.android.tv.settings"
-        val componentTarget = when (page) {
-            "picture" -> "$tvSettings/.device.displaysound.aw_displaysound.PictureSettingsActivity"
-            "focus" -> "$tvSettings/.device.displaysound.aw_displaysound.FocusSettingsActivity"
-            "audio" -> "$tvSettings/.device.displaysound.aw_displaysound.audio.AudioSettingsActivity"
-            "display" -> "$tvSettings/.device.displaysound.DisplaySoundActivity"
-            "percent" -> "$tvSettings/.device.display.DisplayPercentageActivity"
-            else -> null
-        }
-
-        if (componentTarget != null) {
-            val parts = componentTarget.split("/")
-            val comp = android.content.ComponentName(parts[0], parts[0] + parts[1])
-            val ok = runCatching {
-                val intent = Intent().apply {
-                    component = comp
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-                true
-            }.getOrDefault(false)
-            if (ok) return true
-        }
-
         val action = when (page) {
+            "display", "picture" -> Settings.ACTION_DISPLAY_SETTINGS
+            "audio" -> Settings.ACTION_SOUND_SETTINGS
             "wifi" -> Settings.ACTION_WIFI_SETTINGS
             "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
             "apps" -> Settings.ACTION_APPLICATION_SETTINGS
-            "display", "picture", "focus" -> Settings.ACTION_DISPLAY_SETTINGS
-            "audio" -> Settings.ACTION_SOUND_SETTINGS
+            "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS
+            "date" -> Settings.ACTION_DATE_SETTINGS
             else -> Settings.ACTION_SETTINGS
         }
         return runCatching {
@@ -191,14 +169,14 @@ object KeystoneBridge {
                 val maxInsetX = (w * 0.35f).toInt()
                 val maxInsetY = (h * 0.35f).toInt()
 
-                val tlX = kotlin.math.abs(state.tlX).coerceIn(0, maxInsetX)
-                val tlY = kotlin.math.abs(state.tlY).coerceIn(0, maxInsetY)
-                val trX = w - kotlin.math.abs(state.trX).coerceIn(0, maxInsetX)
-                val trY = kotlin.math.abs(state.trY).coerceIn(0, maxInsetY)
-                val blX = kotlin.math.abs(state.blX).coerceIn(0, maxInsetX)
-                val blY = h - kotlin.math.abs(state.blY).coerceIn(0, maxInsetY)
-                val brX = w - kotlin.math.abs(state.brX).coerceIn(0, maxInsetX)
-                val brY = h - kotlin.math.abs(state.brY).coerceIn(0, maxInsetY)
+                val tlX = state.effectiveTlX().coerceIn(0, maxInsetX)
+                val tlY = state.effectiveTlY().coerceIn(0, maxInsetY)
+                val trX = w - state.effectiveTrX().coerceIn(0, maxInsetX)
+                val trY = state.effectiveTrY().coerceIn(0, maxInsetY)
+                val blX = state.effectiveBlX().coerceIn(0, maxInsetX)
+                val blY = h - state.effectiveBlY().coerceIn(0, maxInsetY)
+                val brX = w - state.effectiveBrX().coerceIn(0, maxInsetX)
+                val brY = h - state.effectiveBrY().coerceIn(0, maxInsetY)
 
                 val blobCtor = hwBlobClass.getConstructor(Int::class.javaPrimitiveType)
                 val putInt32 = hwBlobClass.getMethod(

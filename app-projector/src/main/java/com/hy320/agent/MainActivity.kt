@@ -1,10 +1,15 @@
 package com.hy320.agent
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
@@ -18,9 +23,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var statusText: TextView
+    private lateinit var ipText: TextView
+    private lateinit var badgeOverlay: TextView
+    private lateinit var badgeAcc: TextView
+    private lateinit var badgeBattery: TextView
     private lateinit var overlayBtn: Button
-    private lateinit var accBtn: Button
     private lateinit var updateBtn: Button
     private val bgExecutor = Executors.newSingleThreadExecutor()
 
@@ -36,134 +43,179 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setBackgroundColor(Color.parseColor("#0D1117"))
-            setPadding(36, 24, 36, 24)
+            setPadding(40, 24, 40, 24)
+        }
+
+        // Header Card
+        val headerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardDrawable()
+            setPadding(28, 20, 28, 20)
+            layoutParams = LinearLayout.LayoutParams(820, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = 16
+            }
         }
 
         val title = TextView(this).apply {
             text = "HY320 Projector Agent"
             textSize = 22f
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#00E5FF"))
             gravity = Gravity.CENTER
         }
 
-        statusText = TextView(this).apply {
-            textSize = 14f
+        ipText = TextView(this).apply {
+            textSize = 15f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 10, 0, 14)
+            setPadding(0, 6, 0, 12)
         }
 
-        overlayBtn = createButton("۱. فعال‌سازی مجوز نمایش روی صفحه (Overlay)") {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
+        val badgesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        badgeOverlay = createBadge()
+        badgeAcc = createBadge()
+        badgeBattery = createBadge()
+        badgesRow.addView(badgeOverlay)
+        badgesRow.addView(badgeAcc)
+        badgesRow.addView(badgeBattery)
+
+        headerCard.addView(title)
+        headerCard.addView(ipText)
+        headerCard.addView(badgesRow)
+
+        // Primary Row: Update + Test Grid
+        val primaryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(820, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = 12
+            }
         }
 
-        accBtn = createButton("۲. فعال‌سازی سرویس کنترل (Accessibility)") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        updateBtn = createButton("آپدیت نرم‌افزار (${AppUpdater.getCurrentVersionName(this)})", isPrimary = true) {
+            checkAndInstallUpdate()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 8
+            }
         }
 
-        val testGridBtn = createButton("تست نمایش / مخفی‌سازی گرید تراز") {
+        val testGridBtn = createButton("نمایش / مخفی گرید تراز") {
             val intent = Intent(this, ProjectorAgentService::class.java).apply {
                 action = ProjectorAgentService.ACTION_TOGGLE_LOCAL_GRID
             }
             startService(intent)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = 8
+            }
         }
 
-        val devSettingsBtn = createButton("باز کردن تنظیمات مخفی اندروید (About / Developer)") {
+        primaryRow.addView(updateBtn)
+        primaryRow.addView(testGridBtn)
+
+        // Setup Section Label
+        val setupLabel = TextView(this).apply {
+            text = "تنظیمات اولیه و سیستمی"
+            textSize = 13f
+            setTextColor(Color.parseColor("#9CA3AF"))
+            setPadding(0, 6, 0, 8)
+        }
+
+        // Setup Grid Row 1: Overlay + Accessibility
+        val setupRow1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(820, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = 10
+            }
+        }
+
+        overlayBtn = createButton("۱. مجوز نمایش روی صفحه") {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            )
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 8
+            }
+        }
+
+        val accBtn = createButton("۲. سرویس کنترل (Accessibility)") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = 8
+            }
+        }
+
+        setupRow1.addView(overlayBtn)
+        setupRow1.addView(accBtn)
+
+        // Setup Grid Row 2: Battery + Hidden Android Settings
+        val setupRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(820, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+
+        val batteryBtn = createButton("۳. فعال ماندن در پس‌زمینه") {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                runCatching {
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                    )
+                }.onFailure {
+                    runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                }
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 8
+            }
+        }
+
+        val devSettingsBtn = createButton("تنظیمات مخفی اندروید") {
             val openedDev = runCatching {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                 true
             }.getOrDefault(false)
             if (!openedDev) {
                 runCatching { startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
-                    .onFailure {
-                        runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                    }
+                    .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = 8
             }
         }
 
-        val batteryBtn = createButton("۳. جلوگیری از بسته شدن اپ در پس‌زمینه (Battery)") {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                runCatching {
-                    val intent = Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:$packageName")
-                    )
-                    startActivity(intent)
-                }.onFailure {
-                    runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-                }
-            }
-        }
+        setupRow2.addView(batteryBtn)
+        setupRow2.addView(devSettingsBtn)
 
-        updateBtn = createButton("آپدیت نرم‌افزار (نسخه ${AppUpdater.getCurrentVersionName(this)})") {
-            checkAndInstallUpdate()
-        }
-
-        root.addView(title)
-        root.addView(statusText)
-        root.addView(updateBtn)
-        root.addView(overlayBtn)
-        root.addView(accBtn)
-        root.addView(batteryBtn)
-        root.addView(testGridBtn)
-        root.addView(devSettingsBtn)
+        root.addView(headerCard)
+        root.addView(primaryRow)
+        root.addView(setupLabel)
+        root.addView(setupRow1)
+        root.addView(setupRow2)
         scroll.addView(root)
         setContentView(scroll)
 
+        updateBtn.requestFocus()
         startAgentService()
-    }
-
-    override fun onDestroy() {
-        bgExecutor.shutdownNow()
-        super.onDestroy()
-    }
-
-    private fun checkAndInstallUpdate() {
-        updateBtn.isEnabled = false
-        updateBtn.text = "در حال بررسی نسخه جدید..."
-        bgExecutor.execute {
-            when (val res = AppUpdater.checkForUpdate(this, "app-projector.apk")) {
-                is UpdateCheckResult.UpToDate -> runOnUiThread {
-                    updateBtn.isEnabled = true
-                    updateBtn.text = "آپدیت نرم‌افزار (به‌روز است: ${res.currentVersion} ✅)"
-                }
-                is UpdateCheckResult.Error -> runOnUiThread {
-                    updateBtn.isEnabled = true
-                    updateBtn.text = res.message
-                }
-                is UpdateCheckResult.UpdateAvailable -> {
-                    runOnUiThread {
-                        updateBtn.text = "در حال دانلود ${res.release.tagName}..."
-                    }
-                    val dl = AppUpdater.downloadAndInstall(
-                        this,
-                        res.release.downloadUrl,
-                        "app-projector.apk"
-                    ) { pct ->
-                        runOnUiThread {
-                            updateBtn.text = "در حال دانلود ${res.release.tagName}... ($pct%)"
-                        }
-                    }
-                    runOnUiThread {
-                        updateBtn.isEnabled = true
-                        updateBtn.text = if (dl.isSuccess) {
-                            "نصبگر باز شد؛ دکمه Install را بزنید"
-                        } else {
-                            dl.exceptionOrNull()?.message ?: "خطا در دانلود"
-                        }
-                    }
-                }
-            }
-        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatus()
+    }
+
+    override fun onDestroy() {
+        bgExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun startAgentService() {
@@ -179,37 +231,112 @@ class MainActivity : AppCompatActivity() {
         val ip = ProjectorAgentService.getLocalIpAddress()
         val overlayOk = Settings.canDrawOverlays(this)
         val accOk = ProjectorAccessibilityService.instance != null
-        val phone = ProjectorAgentService.lastConnectedPhone ?: "در انتظار اتصال گوشی..."
+        val batteryOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+        } else true
+        val phone = ProjectorAgentService.lastConnectedPhone ?: "در انتظار اتصال"
 
-        statusText.text = buildString {
-            appendLine("مدل: ${Build.MANUFACTURER} ${Build.MODEL}")
-            appendLine("آی‌پی پروژکتور: $ip")
-            appendLine("مجوز Overlay: ${if (overlayOk) "فعال ✅" else "غیرفعال ❌"}")
-            appendLine("سرویس کنترل: ${if (accOk) "فعال ✅" else "غیرفعال ❌"}")
-            append("آخرین اتصال: $phone")
-        }
+        ipText.text = "IP: $ip   •   $phone"
+        updateBadge(badgeOverlay, "Overlay", overlayOk)
+        updateBadge(badgeAcc, "کنترل", accOk)
+        updateBadge(badgeBattery, "پس‌زمینه", batteryOk)
 
-        overlayBtn.isEnabled = !overlayOk
-        overlayBtn.alpha = if (overlayOk) 0.5f else 1f
+        overlayBtn.alpha = if (overlayOk) 0.55f else 1f
     }
 
-    private fun createButton(label: String, onClick: () -> Unit): Button {
+    private fun checkAndInstallUpdate() {
+        updateBtn.isEnabled = false
+        updateBtn.text = "در حال بررسی..."
+        bgExecutor.execute {
+            when (val res = AppUpdater.checkForUpdate(this, "app-projector.apk")) {
+                is UpdateCheckResult.UpToDate -> runOnUiThread {
+                    updateBtn.isEnabled = true
+                    updateBtn.text = "به‌روز است (${res.currentVersion}) ✅"
+                }
+                is UpdateCheckResult.Error -> runOnUiThread {
+                    updateBtn.isEnabled = true
+                    updateBtn.text = res.message
+                }
+                is UpdateCheckResult.UpdateAvailable -> {
+                    runOnUiThread { updateBtn.text = "دانلود ${res.release.tagName}..." }
+                    val dl = AppUpdater.downloadAndInstall(
+                        this,
+                        res.release.downloadUrl,
+                        "app-projector.apk"
+                    ) { pct ->
+                        runOnUiThread { updateBtn.text = "دانلود ${res.release.tagName} ($pct%)" }
+                    }
+                    runOnUiThread {
+                        updateBtn.isEnabled = true
+                        updateBtn.text = if (dl.isSuccess) {
+                            "نصبگر باز شد"
+                        } else {
+                            dl.exceptionOrNull()?.message ?: "خطا در دانلود"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun createBadge(): TextView {
+        return TextView(this).apply {
+            textSize = 12f
+            setPadding(16, 6, 16, 6)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(6, 0, 6, 0)
+            }
+        }
+    }
+
+    private fun updateBadge(view: TextView, label: String, ok: Boolean) {
+        view.text = "$label ${if (ok) "✅" else "❌"}"
+        view.setTextColor(if (ok) Color.parseColor("#00E676") else Color.parseColor("#F87171"))
+        view.background = GradientDrawable().apply {
+            cornerRadius = 20f
+            setColor(if (ok) Color.parseColor("#112A24") else Color.parseColor("#2A1519"))
+            setStroke(2, if (ok) Color.parseColor("#00E676") else Color.parseColor("#EF4444"))
+        }
+    }
+
+    private fun cardDrawable(): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = 22f
+        setColor(Color.parseColor("#161B22"))
+        setStroke(2, Color.parseColor("#30363D"))
+    }
+
+    private fun buttonSelector(isPrimary: Boolean): StateListDrawable {
+        val focused = GradientDrawable().apply {
+            cornerRadius = 18f
+            setColor(Color.parseColor("#13334C"))
+            setStroke(5, Color.parseColor("#00E5FF"))
+        }
+        val normal = GradientDrawable().apply {
+            cornerRadius = 18f
+            setColor(if (isPrimary) Color.parseColor("#0F293A") else Color.parseColor("#1F2937"))
+            setStroke(2, if (isPrimary) Color.parseColor("#0284C7") else Color.parseColor("#374151"))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), focused)
+            addState(intArrayOf(android.R.attr.state_pressed), focused)
+            addState(intArrayOf(android.R.attr.state_selected), focused)
+            addState(intArrayOf(), normal)
+        }
+    }
+
+    private fun createButton(label: String, isPrimary: Boolean = false, onClick: () -> Unit): Button {
         return Button(this).apply {
             text = label
             textSize = 14f
+            isAllCaps = false
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#1F2937"))
+            background = buttonSelector(isPrimary)
             isFocusable = true
             isFocusableInTouchMode = false
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                setMargins(0, 6, 0, 6)
-                width = 720
-            }
-            layoutParams = lp
-            setPadding(20, 12, 20, 12)
+            setPadding(18, 16, 18, 16)
             setOnClickListener { onClick() }
         }
     }

@@ -32,27 +32,20 @@ fun ProjectorSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "باز کردن مستقیم منوهای پروژکتور",
+                    "باز کردن مستقیم تنظیمات پروژکتور",
                     color = Color(0xFF00E5FF),
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "با یک لمس مستقیم وارد منوی اصلی همان تنظیمات روی پروژکتور شوید:",
+                    "تمام بخش‌های استاندارد اندروید روی پروژکتور با یک لمس باز می‌شوند:",
                     color = Color(0xFF9CA3AF),
                     fontSize = 12.sp
                 )
 
-                ShortcutRow("تنظیمات تصویر (Picture)", "picture", "نمایشگر و صدا", "display", onOpenSettingsPage)
-                ShortcutRow("درصد زوم صفحه", "percent", "تنظیمات صدا (Audio)", "audio", onOpenSettingsPage)
+                ShortcutRow("تنظیمات نمایشگر", "display", "تنظیمات صدا", "audio", onOpenSettingsPage)
                 ShortcutRow("وای‌فای (Wi-Fi)", "wifi", "بلوتوث (Bluetooth)", "bluetooth", onOpenSettingsPage)
-                ShortcutRow("مدیریت برنامه‌ها", "apps", "تست فوکوس", "focus", onOpenSettingsPage)
-
-                OutlinedButton(
-                    onClick = { onOpenSettingsPage("all") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("باز کردن کل تنظیمات اندروید پروژکتور")
-                }
+                ShortcutRow("مدیریت برنامه‌ها", "apps", "دسترسی‌ها (Accessibility)", "accessibility", onOpenSettingsPage)
+                ShortcutRow("تاریخ و ساعت", "date", "کل تنظیمات اندروید", "all", onOpenSettingsPage)
             }
         }
     }

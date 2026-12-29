@@ -33,8 +33,19 @@ data class KeystoneState(
     val brY: Int = 0,
     val zoom: Int = 100,
     val zoomH: Int = zoom,
-    val zoomV: Int = zoom
+    val zoomV: Int = zoom,
+    val tiltH: Int = 0,
+    val tiltV: Int = 0
 ) {
+    fun effectiveTlX(): Int = (tlX + if (tiltV < 0) -tiltV else 0).coerceIn(0, 350)
+    fun effectiveTlY(): Int = (tlY + if (tiltH < 0) -tiltH else 0).coerceIn(0, 260)
+    fun effectiveTrX(): Int = (trX + if (tiltV < 0) -tiltV else 0).coerceIn(0, 350)
+    fun effectiveTrY(): Int = (trY + if (tiltH > 0) tiltH else 0).coerceIn(0, 260)
+    fun effectiveBlX(): Int = (blX + if (tiltV > 0) tiltV else 0).coerceIn(0, 350)
+    fun effectiveBlY(): Int = (blY + if (tiltH < 0) -tiltH else 0).coerceIn(0, 260)
+    fun effectiveBrX(): Int = (brX + if (tiltV > 0) tiltV else 0).coerceIn(0, 350)
+    fun effectiveBrY(): Int = (brY + if (tiltH > 0) tiltH else 0).coerceIn(0, 260)
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("tlX", tlX)
         put("tlY", tlY)
@@ -47,6 +58,8 @@ data class KeystoneState(
         put("zoom", zoom)
         put("zoomH", zoomH)
         put("zoomV", zoomV)
+        put("tiltH", tiltH)
+        put("tiltV", tiltV)
     }
 
     companion object {
@@ -63,7 +76,9 @@ data class KeystoneState(
                 brY = json.optInt("brY", 0),
                 zoom = z,
                 zoomH = json.optInt("zoomH", z),
-                zoomV = json.optInt("zoomV", z)
+                zoomV = json.optInt("zoomV", z),
+                tiltH = json.optInt("tiltH", 0),
+                tiltV = json.optInt("tiltV", 0)
             )
         }
     }
@@ -185,6 +200,13 @@ sealed class RemoteCommand {
         }.toString()
     }
 
+    data class MouseScroll(val dy: Float) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "mouse_scroll")
+            put("dy", dy.toDouble())
+        }.toString()
+    }
+
     companion object {
         fun parse(line: String): RemoteCommand? {
             val json = runCatching { JSONObject(line) }.getOrNull() ?: return null
@@ -226,6 +248,7 @@ sealed class RemoteCommand {
                     dy = json.optDouble("dy", 0.0).toFloat()
                 )
                 "mouse_click" -> MouseClick
+                "mouse_scroll" -> MouseScroll(json.optDouble("dy", 0.0).toFloat())
                 else -> null
             }
         }

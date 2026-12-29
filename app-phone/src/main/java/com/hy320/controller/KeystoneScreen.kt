@@ -293,49 +293,92 @@ fun KeystoneScreen(
             ) { Text("تراز راست", fontSize = 11.sp) }
         }
 
-        // Trapezoid / Directional Keystone Correction (Vertical & Horizontal Tilt)
+        // 2D Touch Tilt Pad (Vertical + Horizontal Keystone WITHOUT resetting 4-corner margins!)
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
             shape = RoundedCornerShape(14.dp)
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val vTilt = ((state.blX + state.brX) / 2) - ((state.tlX + state.trX) / 2)
-                val hTilt = ((state.trY + state.brY) / 2) - ((state.tlY + state.blY) / 2)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "پد لمسی تصحیح زاویه (عمودی و افقی)",
+                        color = Color(0xFF00E5FF),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    TextButton(
+                        onClick = { onStateChange(state.copy(tiltH = 0, tiltV = 0), activeCorner) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("صفر کردن زاویه", fontSize = 11.sp)
+                    }
+                }
 
-                Text("تصحیح کیستون (زاویه بالا/پایین و چپ/راست):", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                val tiltState by rememberUpdatedState(state)
+                val tiltActive by rememberUpdatedState(activeCorner)
+                var tiltAccX by remember { mutableFloatStateOf(0f) }
+                var tiltAccY by remember { mutableFloatStateOf(0f) }
 
-                Text("زاویه عمودی (بالا ◀──▶ پایین): $vTilt", color = Color.White, fontSize = 12.sp)
-                Slider(
-                    value = vTilt.toFloat().coerceIn(-220f, 220f),
-                    onValueChange = { v ->
-                        val tilt = v.roundToInt().coerceIn(-220, 220)
-                        val updated = if (tilt >= 0) {
-                            state.copy(tlX = 0, trX = 0, blX = tilt, brX = tilt)
-                        } else {
-                            state.copy(tlX = -tilt, trX = -tilt, blX = 0, brX = 0)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(130.dp)
+                        .background(Color(0xFF0A0E14), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFF30363D), RoundedCornerShape(12.dp))
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    tiltAccX = 0f
+                                    tiltAccY = 0f
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    tiltAccX += dragAmount.x * 0.45f
+                                    tiltAccY += dragAmount.y * 0.45f
+                                    val dx = tiltAccX.toInt()
+                                    val dy = tiltAccY.toInt()
+                                    if (dx != 0 || dy != 0) {
+                                        tiltAccX -= dx
+                                        tiltAccY -= dy
+                                        onStateChange(
+                                            tiltState.copy(
+                                                tiltH = (tiltState.tiltH + dx).coerceIn(-200, 200),
+                                                tiltV = (tiltState.tiltV + dy).coerceIn(-200, 200)
+                                            ),
+                                            tiltActive
+                                        )
+                                    }
+                                }
+                            )
                         }
-                        onStateChange(updated, activeCorner)
-                    },
-                    valueRange = -220f..220f
-                )
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        drawLine(Color(0x33FFFFFF), Offset(0f, cy), Offset(size.width, cy), 2f)
+                        drawLine(Color(0x33FFFFFF), Offset(cx, 0f), Offset(cx, size.height), 2f)
 
-                Text("زاویه افقی (چپ ◀──▶ راست): $hTilt", color = Color.White, fontSize = 12.sp)
-                Slider(
-                    value = hTilt.toFloat().coerceIn(-200f, 200f),
-                    onValueChange = { v ->
-                        val tilt = v.roundToInt().coerceIn(-200, 200)
-                        val updated = if (tilt >= 0) {
-                            state.copy(tlY = 0, blY = 0, trY = tilt, brY = tilt)
-                        } else {
-                            state.copy(tlY = -tilt, blY = -tilt, trY = 0, brY = 0)
-                        }
-                        onStateChange(updated, activeCorner)
-                    },
-                    valueRange = -200f..200f
-                )
+                        val dotX = cx + (tiltState.tiltH / 200f) * (cx - 18f)
+                        val dotY = cy + (tiltState.tiltV / 200f) * (cy - 18f)
+                        drawCircle(Color(0x3300E5FF), radius = 22f, center = Offset(dotX, dotY))
+                        drawCircle(Color(0xFF00E5FF), radius = 10f, center = Offset(dotX, dotY))
+                    }
+                    Text(
+                        text = "افقی: ${state.tiltH}  •  عمودی: ${state.tiltV}  (بکشید؛ حاشیه‌ها حفظ می‌شوند)",
+                        color = Color(0xFF9CA3AF),
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 6.dp)
+                    )
+                }
             }
         }
 
@@ -603,10 +646,10 @@ private fun cornerOffsets(state: KeystoneState, w: Float, h: Float): List<Pair<C
     val scaleX = ((w - pad * 2) * 0.35f) / maxInsetPx
     val scaleY = ((h - pad * 2) * 0.35f) / maxInsetPx
     return listOf(
-        Corner.TOP_LEFT to Offset(pad + state.tlX * scaleX, pad + state.tlY * scaleY),
-        Corner.TOP_RIGHT to Offset((w - pad) - state.trX * scaleX, pad + state.trY * scaleY),
-        Corner.BOTTOM_LEFT to Offset(pad + state.blX * scaleX, (h - pad) - state.blY * scaleY),
-        Corner.BOTTOM_RIGHT to Offset((w - pad) - state.brX * scaleX, (h - pad) - state.brY * scaleY)
+        Corner.TOP_LEFT to Offset(pad + state.effectiveTlX() * scaleX, pad + state.effectiveTlY() * scaleY),
+        Corner.TOP_RIGHT to Offset((w - pad) - state.effectiveTrX() * scaleX, pad + state.effectiveTrY() * scaleY),
+        Corner.BOTTOM_LEFT to Offset(pad + state.effectiveBlX() * scaleX, (h - pad) - state.effectiveBlY() * scaleY),
+        Corner.BOTTOM_RIGHT to Offset((w - pad) - state.effectiveBrX() * scaleX, (h - pad) - state.effectiveBrY() * scaleY)
     )
 }
 

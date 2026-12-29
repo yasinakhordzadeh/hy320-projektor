@@ -381,7 +381,19 @@ class ProjectorAgentService : Service() {
                 AgentResponse(
                     ok = ok,
                     type = "mouse_click",
-                    message = if (ok) "Clicked" else "Enable Accessibility for mouse click",
+                    message = if (ok) "Clicked" else "سرویس Accessibility روی پروژکتور فعال نیست",
+                    accessibilityEnabled = accEnabled,
+                    overlayEnabled = overlayEnabled,
+                    deviceModel = model
+                )
+            }
+
+            is RemoteCommand.MouseScroll -> {
+                val ok = ProjectorAccessibilityService.instance?.scrollAt(cursorX, cursorY, cmd.dy) == true
+                AgentResponse(
+                    ok = ok,
+                    type = "mouse_scroll",
+                    message = if (ok) "Scrolled" else "سرویس Accessibility روی پروژکتور فعال نیست",
                     accessibilityEnabled = accEnabled,
                     overlayEnabled = overlayEnabled,
                     deviceModel = model

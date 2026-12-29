@@ -320,10 +320,11 @@ fun ControllerApp() {
                 )
 
                 2 -> RemoteScreen(
-                    onSendKey = { code -> if (connected) sendCommand(RemoteCommand.SendKey(code)) },
-                    onSendText = { txt -> if (connected) sendCommand(RemoteCommand.SendText(txt)) },
+                    onSendKey = { code -> if (connected) sendCommand(RemoteCommand.SendKey(code), updateStatus = true) },
+                    onSendText = { txt -> if (connected) sendCommand(RemoteCommand.SendText(txt), updateStatus = true) },
                     onMouseMove = { dx, dy -> if (connected) sendCommand(RemoteCommand.MouseMove(dx, dy)) },
-                    onMouseClick = { if (connected) sendCommand(RemoteCommand.MouseClick) }
+                    onMouseClick = { if (connected) sendCommand(RemoteCommand.MouseClick, updateStatus = true) },
+                    onMouseScroll = { dy -> if (connected) sendCommand(RemoteCommand.MouseScroll(dy), updateStatus = true) }
                 )
             }
         }
