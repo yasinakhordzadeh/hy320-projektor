@@ -172,6 +172,13 @@ sealed class RemoteCommand {
         }.toString()
     }
 
+    data class PlayVideoUrl(val url: String) : RemoteCommand() {
+        override fun toJsonString(): String = JSONObject().apply {
+            put("type", "play_video_url")
+            put("url", url)
+        }.toString()
+    }
+
     data class SendKey(val keyCode: Int) : RemoteCommand() {
         override fun toJsonString(): String = JSONObject().apply {
             put("type", "send_key")
@@ -241,6 +248,7 @@ sealed class RemoteCommand {
                     value = json.optInt("value", 50)
                 )
                 "open_settings_page" -> OpenSettingsPage(json.optString("page", "display"))
+                "play_video_url" -> PlayVideoUrl(json.optString("url", ""))
                 "send_key" -> SendKey(json.optInt("keyCode", 0))
                 "send_text" -> SendText(json.optString("text", ""))
                 "mouse_move" -> MouseMove(

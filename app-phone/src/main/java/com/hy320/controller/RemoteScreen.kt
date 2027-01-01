@@ -36,9 +36,11 @@ fun RemoteScreen(
     onSendText: (String) -> Unit,
     onMouseMove: (Float, Float) -> Unit,
     onMouseClick: () -> Unit,
-    onMouseScroll: (Float) -> Unit
+    onMouseScroll: (Float) -> Unit,
+    onPlayVideoUrl: (String) -> Unit
 ) {
     var textInput by remember { mutableStateOf("") }
+    var videoUrl by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -47,6 +49,31 @@ fun RemoteScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Direct Video URL -> VLC on Projector
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = videoUrl,
+                onValueChange = { videoUrl = it },
+                label = { Text("پخش مستقیم لینک ویدیو (VLC)") },
+                placeholder = { Text("https://.../video.mp4", fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    if (videoUrl.isNotBlank()) {
+                        onPlayVideoUrl(videoUrl.trim())
+                    }
+                }
+            ) {
+                Text("پخش")
+            }
+        }
+
         // Fast text input
         Row(
             modifier = Modifier.fillMaxWidth(),

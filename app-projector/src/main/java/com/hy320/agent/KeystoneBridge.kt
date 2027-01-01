@@ -74,6 +74,33 @@ object KeystoneBridge {
         }.getOrDefault(false)
     }
 
+    fun playVideoUrl(context: Context, rawUrl: String): Boolean {
+        val url = rawUrl.trim()
+        if (url.isBlank()) return false
+        val uri = android.net.Uri.parse(url)
+
+        // Try VLC directly first for smooth hardware-accelerated playback
+        val vlcOk = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "video/*")
+                setPackage("org.videolan.vlc")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (vlcOk) return true
+
+        // Fallback to any video player or browser
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
     fun readCurrentKeystone(): KeystoneState {
         val zh = (getProp("persist.display.keystone_zoom_h", "100.0").toFloatOrNull() ?: 100f)
             .roundToInt().coerceIn(50, 100)

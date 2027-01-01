@@ -341,6 +341,13 @@ class ProjectorAgentService : Service() {
                     accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
             }
 
+            is RemoteCommand.PlayVideoUrl -> {
+                val ok = KeystoneBridge.playVideoUrl(this, cmd.url)
+                AgentResponse(ok = ok, type = "play_video_url",
+                    message = if (ok) "در حال پخش در پلیر پروژکتور ✅" else "خطا در باز کردن لینک",
+                    accessibilityEnabled = accEnabled, overlayEnabled = overlayEnabled, deviceModel = model)
+            }
+
             is RemoteCommand.SendKey -> {
                 val ok = handleKey(cmd.keyCode)
                 AgentResponse(

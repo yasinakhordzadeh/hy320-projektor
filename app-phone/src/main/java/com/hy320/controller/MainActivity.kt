@@ -324,7 +324,8 @@ fun ControllerApp() {
                     onSendText = { txt -> if (connected) sendCommand(RemoteCommand.SendText(txt), updateStatus = true) },
                     onMouseMove = { dx, dy -> if (connected) sendCommand(RemoteCommand.MouseMove(dx, dy)) },
                     onMouseClick = { if (connected) sendCommand(RemoteCommand.MouseClick, updateStatus = true) },
-                    onMouseScroll = { dy -> if (connected) sendCommand(RemoteCommand.MouseScroll(dy), updateStatus = true) }
+                    onMouseScroll = { dy -> if (connected) sendCommand(RemoteCommand.MouseScroll(dy), updateStatus = true) },
+                    onPlayVideoUrl = { url -> if (connected) sendCommand(RemoteCommand.PlayVideoUrl(url), updateStatus = true) }
                 )
             }
         }
